@@ -250,8 +250,10 @@ async function hashPin(p){
   try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
   catch(e){let h=5381;for(const c of s)h=(h*33^c.charCodeAt(0))>>>0;return'f'+h.toString(16)}
 }
-const lock=()=>{document.body.classList.add('locked');try{if($('dlg').open)$('dlg').close()}catch(e){}$('pin').value='';try{sessionStorage.removeItem('wk')}catch(e){}};
-const unlock=()=>{document.body.classList.remove('locked');try{sessionStorage.setItem('wk',lockHash)}catch(e){}};
+/* forget=true のとき（ロックボタン）は解除状態を忘れる。画面が隠れたときは時刻だけ記録し、直後の再読み込み（引っぱって更新）なら解除のままにする */
+const lock=forget=>{document.body.classList.add('locked');try{if($('dlg').open)$('dlg').close()}catch(e){}$('pin').value='';
+  try{if(forget===true){sessionStorage.removeItem('wk');sessionStorage.removeItem('wkAt')}else sessionStorage.setItem('wkAt',String(Date.now()))}catch(e){}};
+const unlock=()=>{document.body.classList.remove('locked');try{sessionStorage.setItem('wk',lockHash);sessionStorage.removeItem('wkAt')}catch(e){}};
 async function initLock(){
   try{
     let s=await db.doc('settings/lock').get();
@@ -260,7 +262,8 @@ async function initLock(){
   }catch(e){lmsg('読み込めませんでした。開き直してください。');return}
   lockReady=true;
   let saved=null;try{saved=sessionStorage.getItem('wk')}catch(e){}
-  if(lockHash&&saved===lockHash){unlock();return}
+  let at=0;try{at=+sessionStorage.getItem('wkAt')||0}catch(e){}
+  if(lockHash&&saved===lockHash&&(!at||Date.now()-at<15000)){unlock();return}
   if(!lockHash){$('lockhint').textContent='最初に暗証番号（4〜8桁）を決めてください';$('lockgo').textContent='この番号にする'}
   lmsg('');
 }
@@ -275,8 +278,8 @@ $('lockform').addEventListener('submit',async e=>{
   }
   if(h===lockHash){lmsg('');unlock()}else{lmsg('番号が違います');$('pin').value=''}
 });
-$('relock').addEventListener('click',lock);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)lock()});
+$('relock').addEventListener('click',()=>lock(true));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)lock(false)});
 
 /* Firebase 接続（設定はこの端末に保存） */
 function parseCfg(t){
