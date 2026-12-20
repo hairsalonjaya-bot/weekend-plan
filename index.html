@@ -252,7 +252,7 @@ async function hashPin(p){
 }
 /* forget=true のとき（ロックボタン）は解除状態を忘れる。画面が隠れたときは時刻だけ記録し、直後の再読み込み（引っぱって更新）なら解除のままにする */
 const lock=forget=>{document.body.classList.add('locked');try{if($('dlg').open)$('dlg').close()}catch(e){}$('pin').value='';
-  try{if(forget===true){sessionStorage.removeItem('wk');sessionStorage.removeItem('wkAt')}else sessionStorage.setItem('wkAt',String(Date.now()))}catch(e){}};
+  try{if(forget===true){sessionStorage.removeItem('wk');sessionStorage.removeItem('wkAt')}else if(!sessionStorage.getItem('wkAt'))sessionStorage.setItem('wkAt',String(Date.now()))}catch(e){}};
 const unlock=()=>{document.body.classList.remove('locked');try{sessionStorage.setItem('wk',lockHash);sessionStorage.removeItem('wkAt')}catch(e){}};
 async function initLock(){
   try{
