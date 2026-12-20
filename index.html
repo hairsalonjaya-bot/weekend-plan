@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>週末の予定</title>
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="週末の予定">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#141414);--card:light-dark(#f6f6f6,#1f1f1f);--ink:light-dark(#1a1a1a,#ededed);--mute:light-dark(#777,#999);
+--line:light-dark(#e4e4e4,#2e2e2e);--acc:light-dark(#c0264f,#ff7a9c);--per:light-dark(#fde4e4,#3d1e1e);--perline:light-dark(#e05a5a,#e87b7b);--ok:light-dark(#2f7d5b,#6fd3a6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:6px 12px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input,textarea{font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:8px 10px;width:100%}
+a{color:var(--acc)}
+main{max-width:720px;margin:0 auto;padding:12px 16px 40px}
+h2{font-size:15px;font-weight:700;color:var(--mute);margin:28px 0 8px}
+.bar{display:flex;align-items:center;gap:8px}
+.bar strong{flex:1;text-align:center;font-size:18px}
+.bar button{min-width:44px}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:8px}
+.dow{text-align:center;font-size:12px;color:var(--mute);padding:2px 0}
+.dow:first-child{color:var(--acc)}
+.cell{height:58px;border-radius:8px;padding:3px;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:1px;border:1px solid transparent}
+.cell.out{opacity:.3}
+.cell .x{color:var(--perline);font-size:20px;font-weight:700;line-height:1}
+.cell.pred{border:1px dashed var(--perline)}
+.cell.today .d{background:var(--ink);color:var(--bg);border-radius:999px;padding:0 6px}
+button.cell{min-height:0;padding:3px;background:transparent;border:1px solid transparent;border-radius:8px}
+button.cell.sun{border-color:var(--acc)}
+button.cell.pred{border:1px dashed var(--perline)}
+button.cell.sun.pred{border:1px solid var(--acc);box-shadow:inset 0 0 0 1px var(--perline)}
+.cell .m{font-size:11px;color:var(--acc);line-height:1.1}
+.cell .m.done{color:var(--ok)}
+.cell .m.skip{color:var(--mute)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-inline-end:4px}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.row .when{font-weight:700;min-width:5.5em}
+.row .grow{flex:1 1 120px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tag{font-size:13px;padding:2px 8px;border-radius:999px;background:var(--card);display:inline-flex;align-items:center}
+.tag.warn{background:var(--per);color:light-dark(#a01f1f,#ffb3b3)}
+.tag.good{color:var(--ok)}
+.tag.bad{color:light-dark(#9a5b00,#ffc970)}
+.ic{width:18px;height:18px;vertical-align:-4px;display:inline-block}
+.seg{display:grid;grid-template-columns:repeat(var(--n,2),minmax(0,1fr));gap:6px}
+.seg .ic{width:24px;height:24px}
+.seg button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+.danger{color:var(--perline)}
+.lbl{font-size:13px;color:var(--mute);margin:0 0 4px}
+.form2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.hotel{display:block;padding:12px 14px;border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere;text-decoration:none}
+#status{font-size:12px;color:var(--mute);min-height:1.4em;margin-top:6px}
+dialog{border:0;border-radius:16px;padding:0;background:var(--bg);color:var(--ink);width:min(480px,94vw);max-height:90vh}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dlg{padding:16px;display:grid;gap:12px}
+.dlg h3{margin:0;font-size:18px}
+.actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.notice{background:var(--per);border-radius:8px;padding:8px 10px;font-size:14px}
+[hidden]{display:none!important}
+body.locked>main,body.locked>dialog{display:none}
+#lock{display:none;min-height:100vh;place-items:center;padding:24px}
+body.locked #lock{display:grid}
+#lock .box{width:min(300px,100%);display:grid;gap:12px;text-align:center}
+#pin{font-size:26px;letter-spacing:.4em;text-align:center}
+#lockmsg{color:var(--mute);font-size:14px;min-height:1.5em;margin:0}
+</style>
+</head>
+<body class="locked">
+<div id="lock">
+  <div class="box" id="setup" hidden>
+    <p class="lbl">はじめに、もらった設定（firebaseConfig）を貼り付けてください。この端末に記憶されます。</p>
+    <textarea id="cfg" rows="7" style="font-size:13px;font-family:monospace" placeholder='{ "apiKey": "...", "projectId": "...", ... }'></textarea>
+    <button class="primary" type="button" id="cfgsave">設定する</button>
+    <p id="cfgmsg" class="lbl" role="status"></p>
+  </div>
+  <form class="box" id="lockform">
+    <p id="lockhint" class="lbl">暗証番号を入力</p>
+    <input type="password" id="pin" inputmode="numeric" autocomplete="off" maxlength="8" aria-label="暗証番号">
+    <button class="primary" type="submit" id="lockgo">開く</button>
+    <p id="lockmsg" role="status">接続中…</p>
+  </form>
+</div>
+
+<main>
+  <div class="bar">
+    <button id="prev" aria-label="前の月">‹</button>
+    <strong id="mtitle"></strong>
+    <button id="nextm" aria-label="次の月">›</button>
+    <button id="relock">ロック</button>
+  </div>
+  <div class="grid" id="cal"></div>
+  <div class="legend">
+    <span><i style="border:1px solid var(--acc)"></i>日曜・予定のある日</span>
+    <span><b style="color:var(--perline)">×</b> お休み</span>
+    <span><i style="border:1px dashed var(--perline)"></i>お休み予測</span>
+  </div>
+  <p id="cycle" class="lbl" style="margin-top:6px"></p>
+  <div id="status" role="status"></div>
+
+  <a class="hotel" style="margin-top:20px;display:flex;align-items:center;gap:10px" href="https://hotel-airport.jp/?contents=top" target="_blank" rel="noopener" aria-label="ホテルのページを開く"><span id="hicon"></span><span>https://hotel-airport.jp/?contents=top ↗</span></a>
+</main>
+
+<dialog id="dlg">
+  <form class="dlg" method="dialog">
+    <h3 id="dtitle"></h3>
+    <div id="dwarn"></div>
+    <button type="button" id="dper" aria-pressed="false">この日はお休み</button>
+    <div><p class="lbl">場所</p><div class="seg" id="dplace"></div></div>
+    <label><span class="lbl">メモ</span><textarea id="dnote" rows="3"></textarea></label>
+    <div class="actions">
+      <button type="button" id="dclear" class="danger">クリア</button>
+      <button type="button" id="dcancel">閉じる</button>
+      <button type="button" id="dok" class="primary">保存</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const today=()=>{const t=new Date();return new Date(t.getFullYear(),t.getMonth(),t.getDate())};
+const WD='日月火水木金土';
+const fmt=d=>(d.getMonth()+1)+'/'+d.getDate()+'（'+WD[d.getDay()]+'）';
+const nextSunday=()=>{const t=today();return addDays(t,(7-t.getDay())%7)};
+
+const ICON={
+  home:'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 9.8V20h4.5v-5.5h4V20h4.5V9.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>',
+  hotel:'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.5 8v8M14.5 8v8M9.5 12h5M2.5 21h19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
+};
+const PLACES=[['home',ICON.home,'家'],['hotel',ICON.hotel,'ホテル']];
+
+let days={},pdays=new Set(),db=null;
+let view=new Date(today().getFullYear(),today().getMonth(),1);
+let editing=null,draft={};
+const status=t=>{$('status').textContent=t};
+
+/* 生理 */
+function ranges(){
+  const ks=[...pdays].sort(),out=[];
+  for(const k of ks){const d=parse(k);if(isNaN(d))continue;
+    const last=out[out.length-1];
+    if(last&&Math.round((d-last.e)/864e5)<=2)last.e=d;else out.push({s:d,e:d})}
+  return out;
+}
+function cycleInfo(){
+  const r=ranges();if(!r.length)return null;
+  const gaps=[];for(let i=1;i<r.length;i++){const g=Math.round((r[i].s-r[i-1].s)/864e5);if(g>15&&g<60)gaps.push(g)}
+  const cyc=gaps.length?Math.round(gaps.reduce((a,b)=>a+b,0)/gaps.length):28;
+  const lens=r.map(x=>Math.round((x.e-x.s)/864e5)+1);
+  const len=Math.max(3,Math.min(9,Math.round(lens.reduce((a,b)=>a+b,0)/lens.length)));
+  const last=r[r.length-1];let s=addDays(last.s,cyc);while(s<=last.e)s=addDays(s,cyc);
+  const preds=[];for(let i=0;i<6;i++){preds.push({s,e:addDays(s,len-1)});s=addDays(s,cyc)}
+  return{cyc,preds,counted:gaps.length};
+}
+function perState(d){
+  if(pdays.has(key(d)))return'per';
+  const c=cycleInfo();if(c&&d>=today())for(const p of c.preds)if(d>=p.s&&d<=p.e)return'pred';
+  return'';
+}
+
+/* 描画 */
+function renderCal(){
+  $('mtitle').textContent=view.getFullYear()+'年'+(view.getMonth()+1)+'月';
+  const start=addDays(view,-view.getDay()),t=key(today());
+  let h=[...WD].map(w=>`<div class="dow">${w}</div>`).join('');
+  for(let i=0;i<42;i++){
+    const d=addDays(start,i),k=key(d),x=days[k]||{},ps=perState(d);
+    const cls=['cell',ps,d.getMonth()!==view.getMonth()?'out':'',k===t?'today':''].join(' ');
+    const sun=d.getDay()===0,has=!!(x.place||x.note);
+    const mark=ps==='per'?'<span class="x">×</span>':ICON[x.place]?`<span class="m">${ICON[x.place]}</span>`:(sun||has)?'<span class="m">♡</span>':'';
+    h+=`<button type="button" class="${cls}${sun||has?' sun':''}" data-day="${k}" aria-label="${fmt(d)}${ps==='per'?' お休み':''}"><span class="d">${d.getDate()}</span>${mark}</button>`;
+  }
+  $('cal').innerHTML=h;
+}
+function renderCycle(){
+  const c=cycleInfo();
+  $('cycle').textContent=c?`次のお休み予測 ${fmt(c.preds[0].s)}ごろ（周期 ${c.cyc}日${c.counted?'':'・仮'}）`:'';
+}
+function render(){renderCal();renderCycle()}
+
+async function togglePer(k){
+  const on=!pdays.has(k);
+  if(on)pdays.add(k);else pdays.delete(k);render();
+  if(!db){status('共有データに接続できていないため、保存されません。');return}
+  try{if(on)await db.doc('pdays/'+k).set({on:true});else await db.doc('pdays/'+k).delete();status('')}
+  catch(e){status('保存できませんでした')}
+}
+
+/* 保存 */
+async function saveDay(k,v){
+  const cur={...v,updatedAt:Date.now()};days[k]=cur;render();
+  if(!db){status('共有データに接続できていないため、保存されません。');return}
+  try{await db.doc('days/'+k).set(cur);status('保存しました')}catch(e){status('保存できませんでした')}
+}
+
+/* 編集ダイアログ */
+const seg=(list,cur,attr)=>list.map(([v,t,a])=>`<button type="button" ${attr}="${v}" aria-pressed="${cur===v}"${a?` aria-label="${a}" title="${a}"`:''}>${t}</button>`).join('');
+function drawDlg(){
+  $('dplace').innerHTML=seg(PLACES,draft.place,'data-p');
+}
+function openDlg(k){
+  editing=k;draft={...(days[k]||{})};
+  const ps=perState(parse(k));
+  $('dtitle').textContent=fmt(parse(k));
+  $('dwarn').innerHTML=ps==='pred'?'<div class="notice">お休みの予測期間です</div>':'';
+  const on=pdays.has(k);$('dper').setAttribute('aria-pressed',on);$('dper').classList.toggle('primary',on);
+  $('dnote').value=draft.note||'';drawDlg();$('dlg').showModal();
+}
+$('dlg').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.p)draft.place=draft.place===b.dataset.p?'':b.dataset.p;
+  else return;drawDlg();
+});
+$('dok').addEventListener('click',()=>{draft.note=$('dnote').value;saveDay(editing,draft);$('dlg').close()});
+$('dcancel').addEventListener('click',()=>$('dlg').close());
+$('dclear').addEventListener('click',async()=>{const k=editing;delete days[k];render();$('dlg').close();if(db)try{await db.doc('days/'+k).delete();status('クリアしました')}catch(e){status('削除できませんでした')}});
+
+document.addEventListener('click',e=>{
+  const c=e.target.closest('[data-day]');
+  if(c)openDlg(c.dataset.day);
+});
+$('dper').addEventListener('click',()=>{togglePer(editing);const on=pdays.has(editing);$('dper').setAttribute('aria-pressed',on);$('dper').classList.toggle('primary',on)});
+$('prev').addEventListener('click',()=>{view=new Date(view.getFullYear(),view.getMonth()-1,1);renderCal()});
+$('nextm').addEventListener('click',()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);renderCal()});
+$('hicon').innerHTML=ICON.hotel.replace('class="ic"','class="ic" style="width:26px;height:26px"');
+
+/* 暗証番号ロック */
+let lockHash=null,lockReady=false;
+const lmsg=t=>{$('lockmsg').textContent=t};
+async function hashPin(p){
+  const s='wk-v1:'+p;
+  try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+  catch(e){let h=5381;for(const c of s)h=(h*33^c.charCodeAt(0))>>>0;return'f'+h.toString(16)}
+}
+const lock=()=>{document.body.classList.add('locked');try{if($('dlg').open)$('dlg').close()}catch(e){}$('pin').value='';try{sessionStorage.removeItem('wk')}catch(e){}};
+const unlock=()=>{document.body.classList.remove('locked');try{sessionStorage.setItem('wk',lockHash)}catch(e){}};
+async function initLock(){
+  try{
+    let s=await db.doc('settings/lock').get();
+    if(!s.exists&&s.metadata?.fromCache)s=await db.doc('settings/lock').get();
+    lockHash=s.exists?s.data().hash:null;
+  }catch(e){lmsg('読み込めませんでした。開き直してください。');return}
+  lockReady=true;
+  let saved=null;try{saved=sessionStorage.getItem('wk')}catch(e){}
+  if(lockHash&&saved===lockHash){unlock();return}
+  if(!lockHash){$('lockhint').textContent='最初に暗証番号（4〜8桁）を決めてください';$('lockgo').textContent='この番号にする'}
+  lmsg('');
+}
+$('lockform').addEventListener('submit',async e=>{
+  e.preventDefault();if(!lockReady)return;
+  const p=$('pin').value.trim();
+  if(!/^\d{4,8}$/.test(p)){lmsg('数字4〜8桁で入力してください');return}
+  const h=await hashPin(p);
+  if(!lockHash){
+    try{await db.doc('settings/lock').set({hash:h});lockHash=h;$('lockhint').textContent='暗証番号を入力';$('lockgo').textContent='開く';unlock()}catch(err){lmsg('保存できませんでした')}
+    return;
+  }
+  if(h===lockHash){lmsg('');unlock()}else{lmsg('番号が違います');$('pin').value=''}
+});
+$('relock').addEventListener('click',lock);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)lock()});
+
+/* Firebase 接続（設定はこの端末に保存） */
+function parseCfg(t){
+  t=String(t||'');const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw new Error('{ } が見つかりません');
+  t=t.slice(a,b+1);
+  try{return JSON.parse(t)}catch(e){}
+  const j=t.replace(/([{,]\s*)([A-Za-z_]\w*)\s*:/g,'$1"$2":').replace(/'/g,'"').replace(/,\s*}/g,'}');
+  return JSON.parse(j);
+}
+function showSetup(){$('setup').hidden=false;$('lockform').hidden=true}
+$('cfgsave').addEventListener('click',()=>{
+  try{const c=parseCfg($('cfg').value);if(!c.apiKey||!c.projectId)throw new Error('apiKey と projectId が必要です');
+    localStorage.setItem('wkCfg',JSON.stringify(c));location.reload();
+  }catch(e){$('cfgmsg').textContent='読み取れませんでした：'+e.message}
+});
+render();
+(()=>{
+  let cfg=null;try{cfg=JSON.parse(localStorage.getItem('wkCfg')||'null')}catch(e){}
+  if(!cfg){showSetup();return}
+  if(!window.firebase){lmsg('読み込めませんでした。電波の良いところで開き直してください。');return}
+  try{if(!firebase.apps.length)firebase.initializeApp(cfg);db=firebase.firestore()}
+  catch(e){showSetup();$('cfgmsg').textContent='設定が正しくありません';return}
+  db.collection('days').onSnapshot(s=>{const n={};s.docs.forEach(d=>n[d.id]=d.data());days=n;render()},()=>status('読み込みエラー'));
+  db.collection('pdays').onSnapshot(s=>{pdays=new Set(s.docs.map(d=>d.id));render()},()=>{});
+  initLock();
+})();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
