@@ -71,6 +71,18 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .notice{background:var(--per);border-radius:8px;padding:8px 10px;font-size:14px}
 [hidden]{display:none!important}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+.tabs button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.sum div{border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}
+.sum b{display:block;font-size:20px}
+.sum span{font-size:12px;color:var(--mute)}
+table.fee{width:100%;border-collapse:collapse;font-size:14px;margin-bottom:8px}
+table.fee th{font-size:12px;color:var(--mute);font-weight:400;text-align:left;border-bottom:1px solid var(--line);padding:6px 4px}
+table.fee td{border-bottom:1px solid var(--line);padding:8px 4px;vertical-align:top}
+table.fee td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+table.fee td.dates{font-size:13px;overflow-wrap:anywhere}
+table.fee tr.total td{font-weight:700}
 body.locked>main,body.locked>dialog{display:none}
 #lock{display:none;min-height:100vh;place-items:center;padding:24px}
 body.locked #lock{display:grid}
@@ -96,6 +108,11 @@ body.locked #lock{display:grid}
 </div>
 
 <main>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" id="tbCal" aria-selected="true">カレンダー</button>
+    <button type="button" role="tab" id="tbFee" aria-selected="false">料金</button>
+  </div>
+  <section id="tabCal">
   <div class="bar">
     <button id="prev" aria-label="前の月">‹</button>
     <strong id="mtitle"></strong>
@@ -114,6 +131,26 @@ body.locked #lock{display:grid}
   <div id="status" role="status"></div>
 
   <a class="hotel" style="margin-top:20px;display:flex;align-items:center;gap:10px" href="https://hotel-airport.jp/?contents=top" target="_blank" rel="noopener" aria-label="ホテルのページを開く"><span id="hicon"></span><span>https://hotel-airport.jp/?contents=top ↗</span></a>
+  </section>
+
+  <section id="tabFee" hidden>
+    <div class="bar">
+      <button id="fprev" aria-label="前の年">‹</button>
+      <strong id="ftitle"></strong>
+      <button id="fnext" aria-label="次の年">›</button>
+      <button id="relock2">ロック</button>
+    </div>
+    <div class="sum">
+      <div><b id="fsum"></b><span>総額</span></div>
+      <div><b id="fcnt"></b><span>回数</span></div>
+      <div><b id="favg"></b><span>1回あたり</span></div>
+    </div>
+    <h2>料金ごと</h2>
+    <table class="fee"><thead><tr><th>料金</th><th>回数</th><th>利用日</th></tr></thead><tbody id="fbyprice"></tbody></table>
+    <h2>月ごと</h2>
+    <table class="fee"><thead><tr><th>月</th><th>回数</th><th>金額</th></tr></thead><tbody id="fbymonth"></tbody></table>
+    <p class="lbl">今日までにホテルを選んだ日を数えています。料金はカレンダーの日付をタップして入れられます。</p>
+  </section>
 </main>
 
 <dialog id="dlg">
@@ -122,6 +159,7 @@ body.locked #lock{display:grid}
     <div id="dwarn"></div>
     <button type="button" id="dper" aria-pressed="false">この日はお休み</button>
     <div><p class="lbl">場所</p><div class="seg" id="dplace"></div></div>
+    <label id="dpricebox"><span class="lbl">料金（円）</span><input id="dprice" inputmode="numeric" autocomplete="off" placeholder="例：3690"></label>
     <label><span class="lbl">メモ</span><textarea id="dnote" rows="3"></textarea></label>
     <div class="actions">
       <button type="button" id="dclear" class="danger">クリア</button>
@@ -200,12 +238,29 @@ function renderCycle(){
   $('cycle').textContent=c?`次のお休み予測 ${fmt(c.preds[0].s)}ごろ（周期 ${c.cyc}日${c.counted?'':'・仮'}）`:'';
 }
 /* ホテルに行った回数（今日までにホテルを選んだ日） */
+const yen=n=>Number(n||0).toLocaleString('ja-JP')+'円';
+const priceOf=v=>{const n=Number(v&&v.price);return Number.isFinite(n)&&n>0?n:0};
+const hotelDays=pre=>{const t=key(today());return Object.entries(days).filter(([k,v])=>v&&v.place==='hotel'&&k<=t&&k.startsWith(pre)).sort((a,b)=>a[0]<b[0]?-1:1)};
 function renderHotel(){
-  const t=key(today()),ym=t.slice(0,7),y=t.slice(0,4);let m=0,yr=0;
-  for(const [k,v] of Object.entries(days))if(v&&v.place==='hotel'&&k<=t&&k.startsWith(y)){yr++;if(k.startsWith(ym))m++}
-  $('hcount').innerHTML=`${ICON.hotel} ホテル　今月 <b>${m}</b>回・今年 <b>${yr}</b>回`;
+  const t=key(today()),m=hotelDays(t.slice(0,7)),y=hotelDays(t.slice(0,4));
+  const sum=l=>l.reduce((a,[,v])=>a+priceOf(v),0);
+  $('hcount').innerHTML=`${ICON.hotel} 今月 <b>${m.length}</b>回 ${yen(sum(m))}・今年 <b>${y.length}</b>回 ${yen(sum(y))}`;
 }
-function render(){renderCal();renderCycle();renderHotel()}
+let feeYear=today().getFullYear();
+function renderFee(){
+  $('ftitle').textContent=feeYear+'年';
+  const list=hotelDays(String(feeYear));
+  const total=list.reduce((a,[,v])=>a+priceOf(v),0),paid=list.filter(([,v])=>priceOf(v)).length;
+  $('fsum').textContent=yen(total);$('fcnt').textContent=list.length+'回';$('favg').textContent=paid?yen(Math.round(total/paid)):'—';
+  const md=k=>+k.slice(5,7)+'/'+ +k.slice(8,10);
+  const by=new Map();for(const [k,v] of list){const p=priceOf(v);if(!by.has(p))by.set(p,[]);by.get(p).push(k)}
+  const rows=[...by.entries()].sort((a,b)=>(a[0]||1e12)-(b[0]||1e12));
+  $('fbyprice').innerHTML=rows.length?rows.map(([p,ks])=>`<tr><td class="n">${p?yen(p):'未入力'}</td><td class="n">${ks.length}回</td><td class="dates">${ks.map(md).join('、')}</td></tr>`).join(''):'<tr><td colspan="3" class="lbl">まだありません</td></tr>';
+  let mh='';for(let m=1;m<=12;m++){const ks=list.filter(([k])=>+k.slice(5,7)===m);if(!ks.length)continue;mh+=`<tr><td>${m}月</td><td class="n">${ks.length}回</td><td class="n">${yen(ks.reduce((a,[,v])=>a+priceOf(v),0))}</td></tr>`}
+  if(mh)mh+=`<tr class="total"><td>合計</td><td class="n">${list.length}回</td><td class="n">${yen(total)}</td></tr>`;
+  $('fbymonth').innerHTML=mh||'<tr><td colspan="3" class="lbl">まだありません</td></tr>';
+}
+function render(){renderCal();renderCycle();renderHotel();renderFee()}
 
 async function togglePer(k){
   const on=!pdays.has(k);
@@ -226,6 +281,7 @@ async function saveDay(k,v){
 const seg=(list,cur,attr)=>list.map(([v,t,a])=>`<button type="button" ${attr}="${v}" aria-pressed="${cur===v}"${a?` aria-label="${a}" title="${a}"`:''}>${t}</button>`).join('');
 function drawDlg(){
   $('dplace').innerHTML=seg(PLACES,draft.place,'data-p');
+  $('dpricebox').hidden=draft.place!=='hotel';
 }
 function openDlg(k){
   editing=k;draft={...(days[k]||{})};
@@ -233,14 +289,14 @@ function openDlg(k){
   $('dtitle').textContent=fmt(parse(k));
   $('dwarn').innerHTML=ps==='pred'?'<div class="notice">お休みの予測期間です</div>':'';
   const on=pdays.has(k);$('dper').setAttribute('aria-pressed',on);$('dper').classList.toggle('primary',on);
-  $('dnote').value=draft.note||'';drawDlg();$('dlg').showModal();
+  $('dnote').value=draft.note||'';$('dprice').value=priceOf(draft)||'';drawDlg();$('dlg').showModal();
 }
 $('dlg').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.p)draft.place=draft.place===b.dataset.p?'':b.dataset.p;
   else return;drawDlg();
 });
-$('dok').addEventListener('click',()=>{draft.note=$('dnote').value;saveDay(editing,draft);$('dlg').close()});
+$('dok').addEventListener('click',()=>{draft.note=$('dnote').value;{const n=parseInt(String($('dprice').value).replace(/[^\d]/g,''),10);if(draft.place==='hotel'&&n>0)draft.price=n;else delete draft.price}saveDay(editing,draft);$('dlg').close()});
 $('dcancel').addEventListener('click',()=>$('dlg').close());
 $('dclear').addEventListener('click',async()=>{const k=editing;delete days[k];render();$('dlg').close();if(db)try{await db.doc('days/'+k).delete();status('クリアしました')}catch(e){status('削除できませんでした')}});
 
@@ -290,6 +346,12 @@ $('lockform').addEventListener('submit',async e=>{
   if(h===lockHash){lmsg('');unlock()}else{lmsg('番号が違います');$('pin').value=''}
 });
 $('relock').addEventListener('click',()=>lock(true));
+$('relock2').addEventListener('click',()=>lock(true));
+const showTab=fee=>{$('tabCal').hidden=fee;$('tabFee').hidden=!fee;$('tbCal').setAttribute('aria-selected',!fee);$('tbFee').setAttribute('aria-selected',fee);if(fee)renderFee()};
+$('tbCal').addEventListener('click',()=>showTab(false));
+$('tbFee').addEventListener('click',()=>showTab(true));
+$('fprev').addEventListener('click',()=>{feeYear--;renderFee()});
+$('fnext').addEventListener('click',()=>{feeYear++;renderFee()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)lock(false)});
 
 /* Firebase 接続（設定はこの端末に保存） */
