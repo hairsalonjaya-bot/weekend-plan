@@ -110,6 +110,7 @@ body.locked #lock{display:grid}
     <span><i style="background:light-dark(#e3eefb,#1f2d40)"></i>仕事の休み</span>
   </div>
   <p id="cycle" class="lbl" style="margin-top:6px"></p>
+  <p id="hcount" class="lbl" style="margin-top:2px"></p>
   <div id="status" role="status"></div>
 
   <a class="hotel" style="margin-top:20px;display:flex;align-items:center;gap:10px" href="https://hotel-airport.jp/?contents=top" target="_blank" rel="noopener" aria-label="ホテルのページを開く"><span id="hicon"></span><span>https://hotel-airport.jp/?contents=top ↗</span></a>
@@ -198,7 +199,13 @@ function renderCycle(){
   const c=cycleInfo();
   $('cycle').textContent=c?`次のお休み予測 ${fmt(c.preds[0].s)}ごろ（周期 ${c.cyc}日${c.counted?'':'・仮'}）`:'';
 }
-function render(){renderCal();renderCycle()}
+/* ホテルに行った回数（今日までにホテルを選んだ日） */
+function renderHotel(){
+  const t=key(today()),ym=t.slice(0,7),y=t.slice(0,4);let m=0,yr=0;
+  for(const [k,v] of Object.entries(days))if(v&&v.place==='hotel'&&k<=t&&k.startsWith(y)){yr++;if(k.startsWith(ym))m++}
+  $('hcount').innerHTML=`${ICON.hotel} ホテル　今月 <b>${m}</b>回・今年 <b>${yr}</b>回`;
+}
+function render(){renderCal();renderCycle();renderHotel()}
 
 async function togglePer(k){
   const on=!pdays.has(k);
