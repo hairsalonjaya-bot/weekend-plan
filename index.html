@@ -74,7 +74,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 iframe.vac{display:block;width:100%;height:560px;border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px;background:#fff}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
 .tabs button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:#fff}
-.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.sum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
 .sum div{border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}
 .sum b{display:block;font-size:20px}
 .sum span{font-size:12px;color:var(--mute)}
@@ -128,7 +128,7 @@ body.locked #lock{display:grid}
     <span><i style="background:light-dark(#e3eefb,#1f2d40)"></i>仕事の休み</span>
   </div>
   <p id="cycle" class="lbl" style="margin-top:6px"></p>
-  <p id="hcount" class="lbl" style="margin-top:2px"></p>
+  <div id="hcount" style="margin-top:8px;font-size:15px;line-height:1.8"></div>
   <div id="status" role="status"></div>
 
   <a class="hotel" style="margin-top:20px;display:flex;align-items:center;gap:10px" href="https://hotel-airport.jp/?contents=top" target="_blank" rel="noopener" aria-label="ホテルのページを開く"><span id="hicon"></span><span>https://hotel-airport.jp/?contents=top ↗</span></a>
@@ -145,15 +145,16 @@ body.locked #lock{display:grid}
       <button id="relock2">ロック</button>
     </div>
     <div class="sum">
-      <div><b id="fsum"></b><span>総額</span></div>
-      <div><b id="fcnt"></b><span>回数</span></div>
-      <div><b id="favg"></b><span>1回あたり</span></div>
+      <div><b id="fall"></b><span>総回数</span></div>
+      <div><b id="fcnt"></b><span>うちホテル</span></div>
+      <div><b id="fsum"></b><span>ホテル総額</span></div>
+      <div><b id="favg"></b><span>ホテル1回あたり</span></div>
     </div>
     <h2>料金ごと</h2>
     <table class="fee"><thead><tr><th>料金</th><th>回数</th><th>利用日</th></tr></thead><tbody id="fbyprice"></tbody></table>
     <h2>月ごと</h2>
     <table class="fee"><thead><tr><th>月</th><th>回数</th><th>金額</th></tr></thead><tbody id="fbymonth"></tbody></table>
-    <p class="lbl">今日までにホテルを選んだ日を数えています。料金はカレンダーの日付をタップして入れられます。</p>
+    <p class="lbl">総回数は、今日までに家かホテルを選んだ日の数です。表はホテルの分だけです。料金はカレンダーの日付をタップして入れられます。</p>
   </section>
 </main>
 
@@ -244,18 +245,20 @@ function renderCycle(){
 /* ホテルに行った回数（今日までにホテルを選んだ日） */
 const yen=n=>Number(n||0).toLocaleString('ja-JP')+'円';
 const priceOf=v=>{const n=Number(v&&v.price);return Number.isFinite(n)&&n>0?n:0};
-const hotelDays=pre=>{const t=key(today());return Object.entries(days).filter(([k,v])=>v&&v.place==='hotel'&&k<=t&&k.startsWith(pre)).sort((a,b)=>a[0]<b[0]?-1:1)};
+/* 今日までに家かホテルを選んだ日 */
+const doneDays=pre=>{const t=key(today());return Object.entries(days).filter(([k,v])=>v&&ICON[v.place]&&k<=t&&k.startsWith(pre)).sort((a,b)=>a[0]<b[0]?-1:1)};
+const hotelDays=pre=>doneDays(pre).filter(([,v])=>v.place==='hotel');
 function renderHotel(){
-  const t=key(today()),m=hotelDays(t.slice(0,7)),y=hotelDays(t.slice(0,4));
-  const sum=l=>l.reduce((a,[,v])=>a+priceOf(v),0);
-  $('hcount').innerHTML=`${ICON.hotel} 今月 <b>${m.length}</b>回 ${yen(sum(m))}・今年 <b>${y.length}</b>回 ${yen(sum(y))}`;
+  const t=key(today());
+  const line=(name,pre)=>{const h=hotelDays(pre);return `<div>${name} <b>${doneDays(pre).length}</b>回（うち ${ICON.hotel} <b>${h.length}</b>回・${yen(h.reduce((a,[,v])=>a+priceOf(v),0))}）</div>`};
+  $('hcount').innerHTML=line('今月',t.slice(0,7))+line('今年',t.slice(0,4));
 }
 let feeYear=today().getFullYear();
 function renderFee(){
   $('ftitle').textContent=feeYear+'年';
   const list=hotelDays(String(feeYear));
   const total=list.reduce((a,[,v])=>a+priceOf(v),0),paid=list.filter(([,v])=>priceOf(v)).length;
-  $('fsum').textContent=yen(total);$('fcnt').textContent=list.length+'回';$('favg').textContent=paid?yen(Math.round(total/paid)):'—';
+  $('fall').textContent=doneDays(String(feeYear)).length+'回';$('fsum').textContent=yen(total);$('fcnt').textContent=list.length+'回';$('favg').textContent=paid?yen(Math.round(total/paid)):'—';
   const md=k=>+k.slice(5,7)+'/'+ +k.slice(8,10);
   const by=new Map();for(const [k,v] of list){const p=priceOf(v);if(!by.has(p))by.set(p,[]);by.get(p).push(k)}
   const rows=[...by.entries()].sort((a,b)=>(a[0]||1e12)-(b[0]||1e12));
