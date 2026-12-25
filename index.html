@@ -71,6 +71,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .notice{background:var(--per);border-radius:8px;padding:8px 10px;font-size:14px}
 [hidden]{display:none!important}
+iframe.vac{display:block;width:100%;height:560px;border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px;background:#fff}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
 .tabs button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:#fff}
 .sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
@@ -131,6 +132,9 @@ body.locked #lock{display:grid}
   <div id="status" role="status"></div>
 
   <a class="hotel" style="margin-top:20px;display:flex;align-items:center;gap:10px" href="https://hotel-airport.jp/?contents=top" target="_blank" rel="noopener" aria-label="ホテルのページを開く"><span id="hicon"></span><span>https://hotel-airport.jp/?contents=top ↗</span></a>
+
+  <a class="hotel" style="margin-top:10px;display:flex;align-items:center;gap:10px;border-radius:10px 10px 0 0" href="https://tottori-hotel.com/vacancy_detail.html" target="_blank" rel="noopener noreferrer"><span id="hicon2"></span><span>ホテルシルフの空室 ↗</span></a>
+  <iframe class="vac" src="https://tottori-hotel.com/vacancy_detail.html" title="ホテルシルフの空室状況" loading="lazy" referrerpolicy="no-referrer"></iframe>
   </section>
 
   <section id="tabFee" hidden>
@@ -307,7 +311,7 @@ document.addEventListener('click',e=>{
 $('dper').addEventListener('click',()=>{togglePer(editing);const on=pdays.has(editing);$('dper').setAttribute('aria-pressed',on);$('dper').classList.toggle('primary',on)});
 $('prev').addEventListener('click',()=>{view=new Date(view.getFullYear(),view.getMonth()-1,1);renderCal()});
 $('nextm').addEventListener('click',()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);renderCal()});
-$('hicon').innerHTML=ICON.hotel.replace('class="ic"','class="ic" style="width:26px;height:26px"');
+$('hicon2').innerHTML=$('hicon').innerHTML=ICON.hotel.replace('class="ic"','class="ic" style="width:26px;height:26px"');
 
 /* 暗証番号ロック */
 let lockHash=null,lockReady=false;
